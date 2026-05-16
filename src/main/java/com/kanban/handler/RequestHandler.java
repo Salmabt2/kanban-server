@@ -6,10 +6,22 @@ import com.kanban.server.ClientHandler;
 import com.kanban.service.UserService;
 import com.kanban.service.BoardService;
 import com.kanban.service.TaskService;
-
+import com.google.gson.*;
+import com.google.gson.reflect.TypeToken;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 public class RequestHandler {
 
-    private static final Gson gson = new Gson();
+    private static final Gson gson = new GsonBuilder()
+            .registerTypeAdapter(LocalDateTime.class, (JsonSerializer<LocalDateTime>)
+                    (src, typeOfSrc, context) -> new JsonPrimitive(src.toString()))
+            .registerTypeAdapter(LocalDateTime.class, (JsonDeserializer<LocalDateTime>)
+                    (json, typeOfT, context) -> LocalDateTime.parse(json.getAsString()))
+            .registerTypeAdapter(LocalDate.class, (JsonSerializer<LocalDate>)
+                    (src, typeOfSrc, context) -> new JsonPrimitive(src.toString()))
+            .registerTypeAdapter(LocalDate.class, (JsonDeserializer<LocalDate>)
+                    (json, typeOfT, context) -> LocalDate.parse(json.getAsString()))
+            .create();
     private static final UserService userService = new UserService();
     private static final BoardService boardService = new BoardService();
     private static final TaskService taskService = new TaskService();

@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.kanban.handler.RequestHandler;
 import com.kanban.model.User;
 import com.kanban.server.ClientHandler;
+import com.kanban.server.SessionManager;
 import com.kanban.util.HibernateUtil;
 import com.kanban.util.PasswordUtil;
 import org.hibernate.Session;
@@ -18,7 +19,6 @@ public class UserService {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             transaction = session.beginTransaction();
 
-            // Vérifier si l'email existe déjà
             String email = data.get("email").getAsString();
             User existing = session.createQuery("FROM User WHERE email = :email", User.class)
                     .setParameter("email", email)
@@ -28,7 +28,6 @@ public class UserService {
                 return RequestHandler.error("Email déjà utilisé");
             }
 
-            // Créer le nouvel utilisateur
             User user = new User();
             user.setFullName(data.get("fullName").getAsString());
             user.setEmail(email);
@@ -41,8 +40,8 @@ public class UserService {
             System.out.println("✅ Nouvel utilisateur : " + email);
             return RequestHandler.success("Inscription réussie", user);
 
-        } catch (Exception e) {
-            if (transaction != null) transaction.rollback();
+        }catch (Exception e) {
+        if (transaction != null && transaction.isActive()) transaction.rollback();
             System.err.println("❌ Erreur inscription : " + e.getMessage());
             return RequestHandler.error("Erreur inscription : " + e.getMessage());
         }
@@ -54,7 +53,6 @@ public class UserService {
             String email = data.get("email").getAsString();
             String password = data.get("password").getAsString();
 
-            // Chercher l'utilisateur
             User user = session.createQuery("FROM User WHERE email = :email", User.class)
                     .setParameter("email", email)
                     .uniqueResult();
@@ -63,16 +61,23 @@ public class UserService {
                 return RequestHandler.error("Email ou mot de passe incorrect");
             }
 
-            // Vérifier le mot de passe
             if (!PasswordUtil.verify(password, user.getPasswordHash())) {
                 return RequestHandler.error("Email ou mot de passe incorrect");
             }
 
-            // Enregistrer l'utilisateur dans le client
+            // ✅ Login réussi — enregistrer la session
             client.setUserId(user.getId());
+            SessionManager.addSession(user.getId(), client);
 
-            System.out.println("✅ Connexion : " + email);
-            return RequestHandler.success("Connexion réussie", user);
+// ✅ Réponse SANS le mot de passe
+            JsonObject userData = new JsonObject();
+            userData.addProperty("id", user.getId());
+            userData.addProperty("fullName", user.getFullName());
+            userData.addProperty("email", user.getEmail());
+            userData.addProperty("createdAt", user.getCreatedAt().toString());
+
+            System.out.println("✅ Connexion : " + user.getEmail());
+            return RequestHandler.success("Connexion réussie", userData);
 
         } catch (Exception e) {
             System.err.println("❌ Erreur connexion : " + e.getMessage());

@@ -1,5 +1,6 @@
 package com.kanban.service;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.kanban.handler.RequestHandler;
 import com.kanban.model.Comment;
@@ -16,6 +17,11 @@ import java.time.LocalDateTime;
 public class TaskService {
 
     public String createTask(JsonObject data, ClientHandler client) {
+        // ✅ Vérifier que le client est connecté
+        if (client.getUserId() == -1) {
+            return RequestHandler.error("Tu dois être connecté !");
+        }
+
         Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             transaction = session.beginTransaction();
@@ -33,24 +39,28 @@ public class TaskService {
             session.persist(task);
             transaction.commit();
 
-            // Broadcast à tous les clients du board
             int boardId = client.getCurrentBoardId();
             JsonObject broadcast = new JsonObject();
             broadcast.addProperty("type", "TASK_CREATED");
-            broadcast.add("data", new com.google.gson.Gson().toJsonTree(task));
+            broadcast.add("data", new Gson().toJsonTree(task));
             BoardBroadcaster.broadcast(boardId, broadcast.toString(), client);
 
             System.out.println("✅ Tâche créée : " + task.getTitle());
             return RequestHandler.success("Tâche créée", task);
 
         } catch (Exception e) {
-            if (transaction != null) transaction.rollback();
+            if (transaction != null && transaction.isActive()) transaction.rollback();
             System.err.println("❌ Erreur création tâche : " + e.getMessage());
             return RequestHandler.error("Erreur création tâche : " + e.getMessage());
         }
     }
 
     public String updateTask(JsonObject data, ClientHandler client) {
+        // ✅ Vérifier que le client est connecté
+        if (client.getUserId() == -1) {
+            return RequestHandler.error("Tu dois être connecté !");
+        }
+
         Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             transaction = session.beginTransaction();
@@ -71,24 +81,28 @@ public class TaskService {
             session.merge(task);
             transaction.commit();
 
-            // Broadcast
             int boardId = client.getCurrentBoardId();
             JsonObject broadcast = new JsonObject();
             broadcast.addProperty("type", "TASK_UPDATED");
-            broadcast.add("data", new com.google.gson.Gson().toJsonTree(task));
+            broadcast.add("data", new Gson().toJsonTree(task));
             BoardBroadcaster.broadcast(boardId, broadcast.toString(), client);
 
             System.out.println("✅ Tâche mise à jour : " + task.getTitle());
             return RequestHandler.success("Tâche mise à jour", task);
 
         } catch (Exception e) {
-            if (transaction != null) transaction.rollback();
+            if (transaction != null && transaction.isActive()) transaction.rollback();
             System.err.println("❌ Erreur mise à jour tâche : " + e.getMessage());
             return RequestHandler.error("Erreur mise à jour tâche : " + e.getMessage());
         }
     }
 
     public String deleteTask(JsonObject data, ClientHandler client) {
+        // ✅ Vérifier que le client est connecté
+        if (client.getUserId() == -1) {
+            return RequestHandler.error("Tu dois être connecté !");
+        }
+
         Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             transaction = session.beginTransaction();
@@ -103,7 +117,6 @@ public class TaskService {
             session.remove(task);
             transaction.commit();
 
-            // Broadcast
             int boardId = client.getCurrentBoardId();
             JsonObject broadcast = new JsonObject();
             broadcast.addProperty("type", "TASK_DELETED");
@@ -114,13 +127,18 @@ public class TaskService {
             return RequestHandler.success("Tâche supprimée", null);
 
         } catch (Exception e) {
-            if (transaction != null) transaction.rollback();
+            if (transaction != null && transaction.isActive()) transaction.rollback();
             System.err.println("❌ Erreur suppression tâche : " + e.getMessage());
             return RequestHandler.error("Erreur suppression tâche : " + e.getMessage());
         }
     }
 
     public String moveTask(JsonObject data, ClientHandler client) {
+        // ✅ Vérifier que le client est connecté
+        if (client.getUserId() == -1) {
+            return RequestHandler.error("Tu dois être connecté !");
+        }
+
         Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             transaction = session.beginTransaction();
@@ -138,7 +156,6 @@ public class TaskService {
             session.merge(task);
             transaction.commit();
 
-            // Broadcast
             int boardId = client.getCurrentBoardId();
             JsonObject broadcast = new JsonObject();
             broadcast.addProperty("type", "TASK_MOVED");
@@ -151,13 +168,18 @@ public class TaskService {
             return RequestHandler.success("Tâche déplacée", task);
 
         } catch (Exception e) {
-            if (transaction != null) transaction.rollback();
+            if (transaction != null && transaction.isActive()) transaction.rollback();
             System.err.println("❌ Erreur déplacement tâche : " + e.getMessage());
             return RequestHandler.error("Erreur déplacement tâche : " + e.getMessage());
         }
     }
 
     public String addComment(JsonObject data, ClientHandler client) {
+        // ✅ Vérifier que le client est connecté
+        if (client.getUserId() == -1) {
+            return RequestHandler.error("Tu dois être connecté !");
+        }
+
         Transaction transaction = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             transaction = session.beginTransaction();
@@ -171,18 +193,17 @@ public class TaskService {
             session.persist(comment);
             transaction.commit();
 
-            // Broadcast
             int boardId = client.getCurrentBoardId();
             JsonObject broadcast = new JsonObject();
             broadcast.addProperty("type", "COMMENT_ADDED");
-            broadcast.add("data", new com.google.gson.Gson().toJsonTree(comment));
+            broadcast.add("data", new Gson().toJsonTree(comment));
             BoardBroadcaster.broadcast(boardId, broadcast.toString(), client);
 
             System.out.println("✅ Commentaire ajouté sur tâche : " + comment.getTaskId());
             return RequestHandler.success("Commentaire ajouté", comment);
 
         } catch (Exception e) {
-            if (transaction != null) transaction.rollback();
+            if (transaction != null && transaction.isActive()) transaction.rollback();
             System.err.println("❌ Erreur ajout commentaire : " + e.getMessage());
             return RequestHandler.error("Erreur ajout commentaire : " + e.getMessage());
         }

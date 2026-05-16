@@ -29,8 +29,6 @@ public class ClientHandler implements Runnable {
             String message;
             while ((message = in.readLine()) != null) {
                 System.out.println("📩 Reçu : " + message);
-
-                // Passer la requête au handler
                 String response = RequestHandler.handle(message, this);
                 sendMessage(response);
             }
@@ -47,7 +45,9 @@ public class ClientHandler implements Runnable {
 
     public void disconnect() {
         try {
-            // Retirer le client du broadcast
+            if (userId != -1) {
+                SessionManager.removeSession(userId); // ✅ correct
+            }
             if (currentBoardId != -1) {
                 BoardBroadcaster.removeClient(currentBoardId, this);
             }
@@ -57,12 +57,9 @@ public class ClientHandler implements Runnable {
         }
     }
 
-    // Getters et Setters
     public int getUserId() { return userId; }
     public void setUserId(int userId) { this.userId = userId; }
-
     public int getCurrentBoardId() { return currentBoardId; }
     public void setCurrentBoardId(int currentBoardId) { this.currentBoardId = currentBoardId; }
-
     public Socket getSocket() { return socket; }
 }

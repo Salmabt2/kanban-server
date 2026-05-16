@@ -1,5 +1,5 @@
 package com.kanban.service;
-
+import com.kanban.model.BoardMember;
 import com.google.gson.JsonObject;
 import com.kanban.handler.RequestHandler;
 import com.kanban.model.Board;
@@ -20,7 +20,6 @@ public class BoardService {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             transaction = session.beginTransaction();
 
-            // Créer le board
             Board board = new Board();
             board.setTitle(data.get("title").getAsString());
             board.setDescription(data.get("description").getAsString());
@@ -32,7 +31,6 @@ public class BoardService {
             session.persist(board);
             session.flush();
 
-            // Créer les 4 colonnes par défaut
             String[] defaultColumns = {"À faire", "En cours", "En révision", "Terminé"};
             for (int i = 0; i < defaultColumns.length; i++) {
                 BoardColumn column = new BoardColumn();
@@ -49,7 +47,7 @@ public class BoardService {
             return RequestHandler.success("Board créé avec succès", board);
 
         } catch (Exception e) {
-            if (transaction != null) transaction.rollback();
+            if (transaction != null && transaction.isActive()) transaction.rollback();
             System.err.println("❌ Erreur création board : " + e.getMessage());
             return RequestHandler.error("Erreur création board : " + e.getMessage());
         }
@@ -58,8 +56,11 @@ public class BoardService {
     public String getBoards(ClientHandler client) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
 
+            // ✅ Récupère les boards créés PAR toi ET les boards où tu es invité
             List<Board> boards = session.createQuery(
-                            "FROM Board WHERE createdBy = :userId", Board.class)
+                            "FROM Board b WHERE b.createdBy = :userId " +
+                                    "OR b.id IN (SELECT bm.boardId FROM BoardMember bm WHERE bm.userId = :userId)",
+                            Board.class)
                     .setParameter("userId", client.getUserId())
                     .list();
 
@@ -88,13 +89,31 @@ public class BoardService {
                 return RequestHandler.error("Utilisateur introuvable");
             }
 
+            // ✅ Vérifier que le board existe
+            Board board = session.get(Board.class, boardId);
+            if (board == null) {
+                return RequestHandler.error("Board introuvable");
+            }
+
+            // ✅ Vérifier que c'est bien TOI le propriétaire
+            if (board.getCreatedBy() != client.getUserId()) {
+                return RequestHandler.error("Tu n'es pas le propriétaire de ce board");
+            }
+
+            // ✅ Dans inviteMember()
+            BoardMember member = new BoardMember();
+            member.setBoardId(boardId);
+            member.setUserId(user.getId());
+            member.setRole(BoardMember.Role.MEMBER); // ✅ ajouter cette ligne
+            session.persist(member);
+
             transaction.commit();
 
             System.out.println("✅ Membre invité : " + email);
             return RequestHandler.success("Membre invité avec succès", user);
 
         } catch (Exception e) {
-            if (transaction != null) transaction.rollback();
+            if (transaction != null && transaction.isActive()) transaction.rollback();
             System.err.println("❌ Erreur invitation : " + e.getMessage());
             return RequestHandler.error("Erreur invitation : " + e.getMessage());
         }

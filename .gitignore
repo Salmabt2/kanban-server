@@ -37,3 +37,6 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### Kanban Project ###
+src/main/resources/hibernate.cfg.xml
